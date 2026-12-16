@@ -1,0 +1,33 @@
+name: Windows RDP (Tailscale)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 360
+
+    steps:
+      - name: Connect to Tailscale
+        uses: tailscale/github-action@v3
+        with:
+          authkey: ${{ secrets.TAILSCALE_AUTHKEY }}
+          tags: tag:ci # Optional: remove this line if you haven't set up ACL tags
+
+      - name: Enable RDP & Get Tailscale IP
+        run: |
+          Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -name "fDenyTSConnections" -value 0
+          Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
+          Set-LocalUser -Name "runneradmin" -Password (ConvertTo-SecureString -AsPlainText "P@ssw0rd1234!" -Force)
+          
+          $tsIP = tailscale ip -4
+          Write-Host "=========================================="
+          Write-Host "Tailscale RDP IP: $tsIP"
+          Write-Host "Username: runneradmin"
+          Write-Host "Password: P@ssw0rd1234!"
+          Write-Host "=========================================="
+
+      - name: Keep Session Alive
+        run: |
+          while ($true) { Start-Sleep -Seconds 60 }
